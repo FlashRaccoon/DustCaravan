@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DUST CARAVAN — Proof of Concept</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600;700&family=Share+Tech+Mono&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sand: #c4a882;
+  --dust: #8b6f47;
+  --rust: #a63d2f;
+  --rust-bright: #d4502e;
+  --coal: #1a1510;
+  --ash: #2d2820;
+  --smoke: #3d3530;
+  --bone: #e8d5b0;
+  --bone-dim: #a89060;
+  --green-rad: #4a7c3f;
+  --green-bright: #6ab54e;
+  --amber: #d4890a;
+  --amber-bright: #f0a820;
+  --blue-cold: #3a6b8a;
+  --hp-red: #cc2200;
+  --hp-green: #33aa22;
+  --gold: #c8960a;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--coal);
+  color: var(--bone);
+  font-family: 'Barlow', sans-serif;
+  font-size: 14px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Grain overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.4;
+}
+
+h1, h2, h3 { font-family: 'Teko', sans-serif; letter-spacing: 0.05em; }
+code, .mono { font-family: 'Share Tech Mono', monospace; }
+
+/* ─── LAYOUT ─── */
+#app {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: 220px 1fr 220px;
+  grid-template-areas:
+    "header header header"
+    "left   board  right"
+    "hand   hand   hand";
+  min-height: 100vh;
+  gap: 0;
+}
+
+/* ─── HEADER ─── */
+#header {
+  grid-area: header;
+  background: var(--ash);
+  border-bottom: 2px solid var(--dust);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+#header h1 {
+  font-size: 28px;
+  color: var(--sand);
+  text-shadow: 0 0 20px rgba(196,168,130,0.3);
+  letter-spacing: 0.12em;
+}
+
+.phase-badge {
+  font-family: 'Teko', sans-serif;
+  font-size: 16px;
+  padding: 4px 14px;
+  border-radius: 2px;
+  letter-spacing: 0.08em;
+}
+.phase-badge.combat { background: var(--rust); color: var(--bone); }
+.phase-badge.deploy { background: var(--amber); color: var(--coal); }
+.phase-badge.enemy  { background: #3a2a20; color: var(--rust-bright); border: 1px solid var(--rust); }
+
+.turn-info { margin-left: auto; font-family: 'Teko', sans-serif; font-size: 18px; color: var(--bone-dim); }
+.turn-info span { color: var(--amber-bright); }
+
+/* ─── LEFT PANEL ─── */
+#left-panel {
+  grid-area: left;
+  background: var(--ash);
+  border-right: 1px solid var(--smoke);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.panel-title {
+  font-family: 'Teko', sans-serif;
+  font-size: 20px;
+  color: var(--sand);
+  border-bottom: 1px solid var(--smoke);
+  padding-bottom: 4px;
+  letter-spacing: 0.1em;
+}
+
+/* Convoy stats */
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 0;
+  font-size: 13px;
+  color: var(--bone-dim);
+}
+.stat-val { font-family: 'Teko', sans-serif; font-size: 18px; color: var(--bone); }
+.stat-bar { height: 4px; background: var(--smoke); border-radius: 2px; margin-top: 2px; }
+.stat-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+
+.log-box {
+  background: var(--coal);
+  border: 1px solid var(--smoke);
+  border-radius: 3px;
+  padding: 8px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: var(--bone-dim);
+  flex: 1;
+  overflow-y: auto;
+  max-height: 180px;
+}
+.log-box p { margin-bottom: 3px; line-height: 1.4; }
+.log-box p.good { color: var(--green-bright); }
+.log-box p.bad  { color: var(--rust-bright); }
+.log-box p.info { color: var(--amber); }
+
+/* ─── RIGHT PANEL ─── */
+#right-panel {
+  grid-area: right;
+  background: var(--ash);
+  border-left: 1px solid var(--smoke);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+/* Selected unit detail */
+.unit-detail {
+  background: var(--coal);
+  border: 1px solid var(--smoke);
+  border-radius: 3px;
+  padding: 10px;
+  min-height: 120px;
+}
+.unit-detail-name {
+  font-family: 'Teko', sans-serif;
+  font-size: 22px;
+  color: var(--amber-bright);
+  line-height: 1;
+}
+.unit-detail-type {
+  font-size: 11px;
+  color: var(--bone-dim);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.unit-stat {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--bone-dim);
+  padding: 2px 0;
+  border-bottom: 1px solid #ffffff08;
+}
+.unit-stat span:last-child { color: var(--bone); font-weight: 600; }
+
+.unit-special {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--green-bright);
+  line-height: 1.5;
+  font-style: italic;
+}
+
+.action-btn {
+  width: 100%;
+  padding: 8px;
+  background: var(--smoke);
+  border: 1px solid var(--dust);
+  color: var(--bone);
+  font-family: 'Teko', sans-serif;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: all 0.15s;
+  text-align: left;
+}
+.action-btn:hover:not(:disabled) { background: var(--dust); border-color: var(--sand); }
+.action-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.action-btn.danger { border-color: var(--rust); color: var(--rust-bright); }
+.action-btn.danger:hover:not(:disabled) { background: var(--rust); color: var(--bone); }
+.action-btn.end-turn { background: #1a2a1a; border-color: var(--green-rad); color: var(--green-bright); }
+.action-btn.end-turn:hover { background: var(--green-rad); color: var(--bone); }
+
+/* ─── BOARD ─── */
+#board-area {
+  grid-area: board;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+  gap: 8px;
+  overflow: auto;
+  background: var(--coal);
+  background-image: radial-gradient(ellipse at 50% 80%, #1f1a10 0%, #0d0a06 100%);
+}
+
+.board-labels {
+  display: flex;
+  gap: 0;
+  font-family: 'Teko', sans-serif;
+  font-size: 13px;
+  color: var(--bone-dim);
+  letter-spacing: 0.05em;
+}
+.board-side-label { width: 60px; text-align: center; }
+.board-cols { display: flex; gap: 2px; flex: 1; justify-content: center; }
+.board-col-label { width: 48px; text-align: center; font-size: 11px; }
+
+#board {
+  display: grid;
+  gap: 2px;
+  position: relative;
+}
+
+/* ─── CELLS ─── */
+.cell {
+  width: 48px;
+  height: 48px;
+  border: 1px solid #ffffff08;
+  border-radius: 2px;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.12s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  user-select: none;
+}
+
+/* Terrain types */
+.cell.t-open   { background: #1a1408; }
+.cell.t-rock   { background: #1c1a16; border-color: #3a3530; }
+.cell.t-rubble { background: #201810; border-color: #2a2010; }
+.cell.t-cover  { background: #141c12; border-color: #2a3828; }
+.cell.t-fire   { background: #2a1008; border-color: #662200; animation: flicker 0.5s infinite alternate; }
+.cell.t-deploy-z { background: #080f14; border-color: #1a3a4a; }
+
+@keyframes flicker { to { background: #3a1408; border-color: #aa3300; } }
+
+.cell:hover { border-color: var(--sand); background-color: #2a2010; z-index: 2; }
+
+/* Highlight states */
+.cell.hl-move    { border-color: var(--amber-bright) !important; background: #1f1800 !important; box-shadow: inset 0 0 8px rgba(240,168,32,0.15); }
+.cell.hl-attack  { border-color: var(--rust-bright) !important; background: #1f0800 !important; box-shadow: inset 0 0 8px rgba(212,80,46,0.2); }
+.cell.hl-deploy  { border-color: var(--blue-cold) !important; background: #080f14 !important; box-shadow: inset 0 0 8px rgba(58,107,138,0.2); }
+.cell.selected   { border-color: var(--amber-bright) !important; box-shadow: 0 0 12px rgba(240,168,32,0.4); z-index: 3; }
+
+/* Terrain icons */
+.cell.t-rock::before   { content: '▲'; font-size: 20px; color: #3a3530; position: absolute; }
+.cell.t-cover::before  { content: '▬'; font-size: 14px; color: #2a3828; position: absolute; }
+.cell.t-rubble::before { content: '◆'; font-size: 12px; color: #2a2010; position: absolute; }
+.cell.t-fire::after    { content: '🔥'; font-size: 14px; position: absolute; bottom: 1px; right: 1px; }
+
+/* ─── UNITS on board ─── */
+.unit-token {
+  position: absolute;
+  inset: 3px;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  z-index: 5;
+  transition: all 0.15s;
+  border: 1.5px solid transparent;
+}
+.unit-token:hover { transform: scale(1.05); }
+
+.unit-token.ally   { background: #0a1f0a; border-color: var(--green-rad); }
+.unit-token.enemy  { background: #1f0a0a; border-color: var(--rust); }
+.unit-token.goods  { background: #1a1200; border-color: var(--amber); }
+.unit-token.beast  { background: #0a150a; border-color: var(--green-bright); }
+.unit-token.active { border-color: var(--amber-bright) !important; box-shadow: 0 0 10px rgba(240,168,32,0.5); }
+.unit-token.acted  { opacity: 0.5; }
+
+.unit-emoji { font-size: 18px; line-height: 1; }
+.unit-name-small {
+  font-family: 'Teko', sans-serif;
+  font-size: 9px;
+  color: var(--bone-dim);
+  line-height: 1;
+  max-width: 42px;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* HP bar on token */
+.unit-hp-bar {
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  right: 2px;
+  height: 3px;
+  background: var(--coal);
+  border-radius: 1px;
+}
+.unit-hp-fill {
+  height: 100%;
+  border-radius: 1px;
+  background: var(--hp-green);
+  transition: width 0.3s;
+}
+
+/* ─── HAND ─── */
+#hand-area {
+  grid-area: hand;
+  background: var(--ash);
+  border-top: 2px solid var(--dust);
+  padding: 10px 16px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  min-height: 130px;
+  overflow-x: auto;
+}
+
+.hand-label {
+  font-family: 'Teko', sans-serif;
+  font-size: 14px;
+  color: var(--bone-dim);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  flex-shrink: 0;
+  letter-spacing: 0.1em;
+}
+
+/* Card in hand */
+.card {
+  width: 90px;
+  height: 110px;
+  background: var(--coal);
+  border: 1px solid var(--smoke);
+  border-radius: 3px;
+  padding: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  top: 0;
+}
+.card:hover { top: -8px; border-color: var(--sand); }
+.card.selected-card { top: -12px; border-color: var(--amber-bright); box-shadow: 0 4px 20px rgba(240,168,32,0.3); }
+.card.disabled-card { opacity: 0.3; cursor: not-allowed; }
+.card.disabled-card:hover { top: 0; }
+
+.card-type-bar {
+  height: 3px;
+  border-radius: 2px;
+  margin-bottom: 5px;
+}
+.card-type-bar.ally  { background: var(--green-rad); }
+.card-type-bar.enemy { background: var(--rust); }
+.card-type-bar.goods { background: var(--amber); }
+.card-type-bar.beast { background: var(--green-bright); }
+.card-type-bar.instant { background: var(--blue-cold); }
+
+.card-emoji { font-size: 20px; text-align: center; margin-bottom: 3px; }
+.card-name {
+  font-family: 'Teko', sans-serif;
+  font-size: 13px;
+  color: var(--bone);
+  line-height: 1.2;
+  text-align: center;
+}
+.card-stats {
+  display: flex;
+  justify-content: space-around;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid var(--smoke);
+}
+.card-stat-item { text-align: center; }
+.card-stat-val {
+  font-family: 'Teko', sans-serif;
+  font-size: 16px;
+  color: var(--amber-bright);
+  line-height: 1;
+}
+.card-stat-lbl { font-size: 8px; color: var(--bone-dim); }
+
+/* Deck count */
+.deck-count {
+  flex-shrink: 0;
+  width: 50px;
+  height: 110px;
+  background: var(--smoke);
+  border: 1px dashed var(--dust);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--bone-dim);
+  font-family: 'Teko', sans-serif;
+}
+.deck-count .big { font-size: 28px; color: var(--bone); }
+.deck-count .small { font-size: 12px; letter-spacing: 0.05em; }
+
+/* ─── INTRO OVERLAY ─── */
+#intro {
+  position: fixed;
+  inset: 0;
+  background: rgba(10,8,5,0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  gap: 20px;
+}
+#intro h1 {
+  font-size: 64px;
+  color: var(--sand);
+  letter-spacing: 0.15em;
+  text-shadow: 0 0 40px rgba(196,168,130,0.4);
+}
+#intro p {
+  color: var(--bone-dim);
+  text-align: center;
+  max-width: 480px;
+  line-height: 1.7;
+  font-size: 15px;
+}
+#intro .start-btn {
+  margin-top: 10px;
+  padding: 12px 40px;
+  background: transparent;
+  border: 2px solid var(--rust-bright);
+  color: var(--rust-bright);
+  font-family: 'Teko', sans-serif;
+  font-size: 24px;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-radius: 2px;
+}
+#intro .start-btn:hover { background: var(--rust); color: var(--bone); box-shadow: 0 0 30px rgba(164,61,47,0.4); }
+
+/* ─── DAMAGE FLOATER ─── */
+.floater {
+  position: absolute;
+  font-family: 'Teko', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 100;
+  animation: float-up 1s ease-out forwards;
+}
+@keyframes float-up {
+  0%   { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-40px); }
+}
+
+.victory-overlay, .defeat-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  gap: 16px;
+}
+.victory-overlay { background: rgba(0,20,0,0.85); }
+.defeat-overlay  { background: rgba(20,0,0,0.85); }
+.big-result {
+  font-family: 'Teko', sans-serif;
+  font-size: 80px;
+  letter-spacing: 0.15em;
+}
+.victory-overlay .big-result { color: var(--green-bright); }
+.defeat-overlay  .big-result { color: var(--rust-bright); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--coal); }
+::-webkit-scrollbar-thumb { background: var(--smoke); border-radius: 2px; }
+
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <h1>DUST CARAVAN</h1>
+  <p>Proof of concept — Système de combat<br>
+  Déployez vos unités dans la zone bleue, puis affrontez les pillards.<br>
+  Cliquez une unité alliée → sélectionnez déplacement (orange) ou attaque (rouge).<br>
+  Les marchandises posées ne bougent plus. Tuez tous les ennemis pour gagner.</p>
+  <button class="start-btn" onclick="startGame()">PARTIR EN ROUTE</button>
+</div>
+
+<div id="app" style="display:none">
+  <div id="header">
+    <h1>DUST CARAVAN</h1>
+    <span id="phase-badge" class="phase-badge deploy">DÉPLOIEMENT</span>
+    <div id="turn-info" class="turn-info">Tour <span id="turn-num">1</span> — <span id="ap-display">4 AP</span></div>
+  </div>
+
+  <div id="left-panel">
+    <div class="panel-title">CONVOI</div>
+
+    <div>
+      <div class="stat-row"><span>Structure</span><span class="stat-val" id="stat-hp">80/80</span></div>
+      <div class="stat-bar"><div class="stat-fill" id="bar-hp" style="width:100%;background:var(--hp-green)"></div></div>
+    </div>
+    <div>
+      <div class="stat-row"><span>Moral</span><span class="stat-val">72%</span></div>
+      <div class="stat-bar"><div class="stat-fill" style="width:72%;background:var(--amber)"></div></div>
+    </div>
+    <div>
+      <div class="stat-row"><span>Vivres</span><span class="stat-val">4j</span></div>
+      <div class="stat-bar"><div class="stat-fill" style="width:40%;background:var(--green-rad)"></div></div>
+    </div>
+    <div>
+      <div class="stat-row"><span>Eau</span><span class="stat-val">6j</span></div>
+      <div class="stat-bar"><div class="stat-fill" style="width:60%;background:var(--blue-cold)"></div></div>
+    </div>
+    <div>
+      <div class="stat-row"><span>Vitesse</span><span class="stat-val">22 km/j</span></div>
+    </div>
+    <div>
+      <div class="stat-row"><span>Bêtes</span><span class="stat-val">3 🐪</span></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:8px">JOURNAL</div>
+    <div class="log-box" id="log">
+      <p class="info">► Embuscade de pillards !</p>
+      <p>Déployez vos unités dans la zone bleue.</p>
+    </div>
+  </div>
+
+  <div id="board-area">
+    <div id="board"></div>
+  </div>
+
+  <div id="right-panel">
+    <div class="panel-title">SÉLECTION</div>
+    <div class="unit-detail" id="unit-detail">
+      <div style="color:var(--bone-dim);font-size:12px;margin-top:30px;text-align:center">Cliquez une unité<br>pour voir ses stats</div>
+    </div>
+    <button class="action-btn" id="btn-move" onclick="setMode('move')" disabled>↕ DÉPLACER</button>
+    <button class="action-btn danger" id="btn-attack" onclick="setMode('attack')" disabled>⚔ ATTAQUER</button>
+    <button class="action-btn" id="btn-special" onclick="useSpecial()" disabled>✦ SPÉCIALE</button>
+    <button class="action-btn" id="btn-place" onclick="setMode('place')" disabled style="border-color:var(--amber)">▼ POSER CARTE</button>
+    <div style="flex:1"></div>
+    <button class="action-btn end-turn" id="btn-endturn" onclick="endTurn()" disabled>► FIN DE TOUR</button>
+    <button class="action-btn" id="btn-enddeploy" onclick="endDeployment()">✔ TERMINER DÉPLOIEMENT</button>
+  </div>
+
+  <div id="hand-area">
+    <div class="hand-label">MAIN</div>
+    <div id="hand-cards" style="display:flex;gap:10px;align-items:flex-end"></div>
+    <div class="deck-count">
+      <span class="big" id="deck-count">5</span>
+      <span class="small">DECK</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───
+const COLS = 20, ROWS = 8;
+const DEPLOY_COLS = 4; // player deploys in cols 0-3
+
+const UNIT_DEFS = {
+  miguel:  { name:"Miguel", emoji:"👷", type:"ally",  hp:24, dep:3, att:8,  rng:1, special:"Répare 15 PV à un allié adjacent", specUsed:false },
+  cowboy:  { name:"Drifter", emoji:"🤠", type:"ally",  hp:18, dep:4, att:10, rng:1, special:null, specUsed:false },
+  sniper:  { name:"Sniper",  emoji:"🎯", type:"ally",  hp:12, dep:2, att:14, rng:5, special:"Tir précis : ignore le couvert", specUsed:false },
+  lama:    { name:"Lama",    emoji:"🦙", type:"beast", hp:20, dep:5, att:12, rng:1, special:"Charge : DEP+3, dégâts ×2", specUsed:false },
+  barrel:  { name:"Baril",   emoji:"🛢️", type:"goods", hp:15, dep:0, att:0,  rng:0, special:"Exploser : 25 dégâts zone 2×2 (consomme la carte)", specUsed:false },
+  cactus:  { name:"Cactus",  emoji:"🌵", type:"goods", hp:8,  dep:0, att:3,  rng:0, special:"Piège : 5 dégâts à tout ennemi qui entre", specUsed:false },
+  pillard1:{ name:"Pillard", emoji:"💀", type:"enemy", hp:20, dep:2, att:8,  rng:1, special:null, specUsed:false },
+  pillard2:{ name:"Pillard", emoji:"💀", type:"enemy", hp:20, dep:2, att:8,  rng:1, special:null, specUsed:false },
+  pillard3:{ name:"Pillard", emoji:"💀", type:"enemy", hp:20, dep:2, att:8,  rng:1, special:null, specUsed:false },
+  chef:    { name:"Chef",    emoji:"☠️", type:"enemy", hp:35, dep:2, att:12, rng:2, special:"Cri de guerre: alliés +2 ATT ce tour", specUsed:false },
+  brute:   { name:"Brute",   emoji:"🔨", type:"enemy", hp:30, dep:2, att:15, rng:1, special:null, specUsed:false },
+};
+
+const HAND_DEFS = [
+  { key:"miguel",  type:"ally" },
+  { key:"cowboy",  type:"ally" },
+  { key:"sniper",  type:"ally" },
+  { key:"lama",    type:"beast" },
+  { key:"barrel",  type:"goods" },
+  { key:"cactus",  type:"goods" },
+];
+
+// ─── STATE ───
+let state = {
+  phase: "deploy",  // deploy | player | enemy
+  turn: 1,
+  ap: 4,
+  selectedUnit: null,
+  selectedCard: null,
+  mode: null,  // move | attack | place
+  cells: [],   // [{type, unit}]
+  units: {},   // id -> {def, row, col, hp, acted}
+  hand: [],    // card keys available to deploy
+  nextId: 0,
+};
+
+function genId() { return 'u'+(state.nextId++); }
+
+function startGame() {
+  document.getElementById('intro').style.display='none';
+  document.getElementById('app').style.display='grid';
+  initBoard();
+  initUnits();
+  initHand();
+  render();
+}
+
+function initBoard() {
+  state.cells = [];
+  for(let r=0;r<ROWS;r++) {
+    for(let c=0;c<COLS;c++) {
+      let type = 't-open';
+      // terrain generation
+      if(c<DEPLOY_COLS) type='t-deploy-z';
+      else if(Math.random()<0.06 && c>DEPLOY_COLS+1 && c<COLS-2) type='t-rock';
+      else if(Math.random()<0.05 && c>3) type='t-cover';
+      else if(Math.random()<0.04 && c>4) type='t-rubble';
+      state.cells.push({ type, unit:null });
+    }
+  }
+}
+
+function cellIdx(r,c){ return r*COLS+c; }
+
+function initUnits() {
+  // Enemy placement (right side)
+  const enemyPlacements = [
+    {key:'pillard1', r:1, c:16},{key:'pillard2', r:4, c:17},{key:'pillard3', r:6, c:15},
+    {key:'chef', r:3, c:18},{key:'brute', r:5, c:18},
+  ];
+  for(const p of enemyPlacements) {
+    const id = 'e_'+p.key;
+    const def = {...UNIT_DEFS[p.key], specUsed:false};
+    state.units[id] = {def, row:p.r, col:p.c, hp:def.hp, acted:false};
+    state.cells[cellIdx(p.r,p.c)].unit = id;
+  }
+}
+
+function initHand() {
+  state.hand = HAND_DEFS.map(d=>({...d, id:'h_'+d.key}));
+}
+
+// ─── RENDER ───
+function render() {
+  renderBoard();
+  renderHand();
+  renderSelected();
+  renderPhase();
+}
+
+function renderBoard() {
+  const boardEl = document.getElementById('board');
+  boardEl.style.gridTemplateColumns = `repeat(${COLS}, 48px)`;
+  boardEl.style.gridTemplateRows    = `repeat(${ROWS}, 48px)`;
+  boardEl.innerHTML = '';
+
+  for(let r=0;r<ROWS;r++) {
+    for(let c=0;c<COLS;c++) {
+      const idx = cellIdx(r,c);
+      const cell = state.cells[idx];
+      const div = document.createElement('div');
+      div.className = 'cell ' + cell.type;
+      div.dataset.r = r; div.dataset.c = c;
+
+      // Highlights
+      if(state.phase==='deploy' && c<DEPLOY_COLS && !cell.unit && state.selectedCard && state.mode==='place') {
+        div.classList.add('hl-deploy');
+      }
+      if(state.mode==='move' && state.selectedUnit) {
+        const u = state.units[state.selectedUnit];
+        if(inRange(u.row,u.col,r,c,u.def.dep) && !cell.unit && cell.type!=='t-rock') div.classList.add('hl-move');
+      }
+      if(state.mode==='attack' && state.selectedUnit) {
+        const u = state.units[state.selectedUnit];
+        if(inRange(u.row,u.col,r,c,u.def.rng) && cell.unit && state.units[cell.unit]?.def.type==='enemy') div.classList.add('hl-attack');
+      }
+      if(state.selectedUnit && state.units[state.selectedUnit]?.row===r && state.units[state.selectedUnit]?.col===c) {
+        div.classList.add('selected');
+      }
+
+      div.onclick = () => onCellClick(r,c);
+
+      // Unit token
+      if(cell.unit) {
+        const u = state.units[cell.unit];
+        const tok = document.createElement('div');
+        tok.className = 'unit-token ' + u.def.type;
+        if(cell.unit===state.selectedUnit) tok.classList.add('active');
+        if(u.acted && u.def.type!=='enemy') tok.classList.add('acted');
+
+        const hpPct = Math.max(0, u.hp/u.def.hp*100);
+        const hpColor = hpPct>60?'var(--hp-green)':hpPct>30?'var(--amber)':'var(--hp-red)';
+
+        tok.innerHTML = `
+          <div class="unit-emoji">${u.def.emoji}</div>
+          <div class="unit-name-small">${u.def.name}</div>
+          <div class="unit-hp-bar"><div class="unit-hp-fill" style="width:${hpPct}%;background:${hpColor}"></div></div>`;
+        tok.onclick = (e)=>{ e.stopPropagation(); onUnitClick(cell.unit,r,c); };
+        div.appendChild(tok);
+      }
+
+      boardEl.appendChild(div);
+    }
+  }
+}
+
+function renderHand() {
+  const el = document.getElementById('hand-cards');
+  el.innerHTML = '';
+  for(const card of state.hand) {
+    const def = UNIT_DEFS[card.key];
+    const div = document.createElement('div');
+    div.className = 'card';
+    const isSelected = state.selectedCard?.id===card.id;
+    if(isSelected) div.classList.add('selected-card');
+    const disabled = state.phase==='player' && def.dep===0; // goods only in deploy
+    if(disabled) div.classList.add('disabled-card');
+
+    div.innerHTML = `
+      <div class="card-type-bar ${card.type}"></div>
+      <div class="card-emoji">${def.emoji}</div>
+      <div class="card-name">${def.name}</div>
+      <div class="card-stats">
+        <div class="card-stat-item"><div class="card-stat-val">${def.hp}</div><div class="card-stat-lbl">PV</div></div>
+        <div class="card-stat-item"><div class="card-stat-val">${def.dep}</div><div class="card-stat-lbl">DEP</div></div>
+        <div class="card-stat-item"><div class="card-stat-val">${def.att||'—'}</div><div class="card-stat-lbl">ATT</div></div>
+      </div>`;
+
+    if(!disabled) div.onclick = ()=>onCardClick(card);
+    el.appendChild(div);
+  }
+  // Deck stub
+  document.getElementById('deck-count').textContent = Math.max(0, 8-state.hand.length);
+}
+
+function renderSelected() {
+  const el = document.getElementById('unit-detail');
+  if(!state.selectedUnit) { el.innerHTML='<div style="color:var(--bone-dim);font-size:12px;margin-top:30px;text-align:center">Cliquez une unité<br>pour voir ses stats</div>'; return; }
+  const u = state.units[state.selectedUnit];
+  if(!u) return;
+  el.innerHTML = `
+    <div class="unit-detail-name">${u.def.emoji} ${u.def.name}</div>
+    <div class="unit-detail-type">${u.def.type==='ally'?'Allié':u.def.type==='enemy'?'Ennemi':u.def.type==='beast'?'Bête':'Marchandise'}</div>
+    <div class="unit-stat"><span>PV</span><span>${u.hp} / ${u.def.hp}</span></div>
+    <div class="unit-stat"><span>Déplacement</span><span>${u.def.dep}</span></div>
+    <div class="unit-stat"><span>Attaque</span><span>${u.def.att}</span></div>
+    <div class="unit-stat"><span>Portée</span><span>${u.def.rng} case${u.def.rng>1?'s':''}</span></div>
+    ${u.def.special?`<div class="unit-special">✦ ${u.def.special}</div>`:''}
+    ${u.acted?'<div style="color:var(--rust-bright);font-size:11px;margin-top:6px">A déjà agi ce tour</div>':''}`;
+
+  const isAlly = u.def.type==='ally'||u.def.type==='beast';
+  const canAct = isAlly && !u.acted && state.phase==='player';
+  document.getElementById('btn-move').disabled   = !(canAct && u.def.dep>0);
+  document.getElementById('btn-attack').disabled  = !(canAct && u.def.att>0);
+  document.getElementById('btn-special').disabled = !(canAct && u.def.special && !u.def.specUsed);
+}
+
+function renderPhase() {
+  const badge = document.getElementById('phase-badge');
+  const ap = document.getElementById('ap-display');
+  const turnNum = document.getElementById('turn-num');
+  turnNum.textContent = state.turn;
+
+  if(state.phase==='deploy') {
+    badge.className='phase-badge deploy'; badge.textContent='DÉPLOIEMENT';
+    ap.textContent='Placez vos unités';
+    document.getElementById('btn-endturn').disabled=true;
+    document.getElementById('btn-enddeploy').style.display='block';
+  } else if(state.phase==='player') {
+    badge.className='phase-badge combat'; badge.textContent='VOTRE TOUR';
+    ap.textContent = ''; // AP removed, unit-based
+    document.getElementById('btn-endturn').disabled=false;
+    document.getElementById('btn-enddeploy').style.display='none';
+    document.getElementById('btn-place').style.display='none';
+  } else {
+    badge.className='phase-badge enemy'; badge.textContent='ENNEMI';
+    ap.textContent='Attente...';
+    document.getElementById('btn-endturn').disabled=true;
+  }
+}
+
+// ─── INTERACTION ───
+function onCardClick(card) {
+  if(state.phase==='player' && UNIT_DEFS[card.key].dep===0) return; // goods locked after deploy
+  state.selectedCard = state.selectedCard?.id===card.id ? null : card;
+  state.selectedUnit = null;
+  state.mode = state.selectedCard ? 'place' : null;
+  document.getElementById('btn-place').disabled = !state.selectedCard;
+  // clear btn-move/attack
+  document.getElementById('btn-move').disabled=true;
+  document.getElementById('btn-attack').disabled=true;
+  document.getElementById('btn-special').disabled=true;
+  render();
+}
+
+function onUnitClick(id, r, c) {
+  const u = state.units[id];
+  if(!u) return;
+
+  // If in attack mode and this is an enemy
+  if(state.mode==='attack' && state.selectedUnit && u.def.type==='enemy') {
+    const attacker = state.units[state.selectedUnit];
+    if(attacker && inRange(attacker.row,attacker.col,r,c,attacker.def.rng)) {
+      doAttack(state.selectedUnit, id);
+      return;
+    }
+  }
+
+  state.selectedUnit = id;
+  state.selectedCard = null;
+  state.mode = null;
+  render();
+}
+
+function onCellClick(r, c) {
+  const idx = cellIdx(r,c);
+  const cell = state.cells[idx];
+
+  // Place card from hand
+  if(state.mode==='place' && state.selectedCard) {
+    const inDeploy = c<DEPLOY_COLS && state.phase==='deploy';
+    const inPlayerPhase = state.phase==='player';
+    if((inDeploy || inPlayerPhase) && !cell.unit && cell.type!=='t-rock') {
+      placeCard(state.selectedCard, r, c);
+      return;
+    }
+  }
+
+  // Move
+  if(state.mode==='move' && state.selectedUnit) {
+    const u = state.units[state.selectedUnit];
+    if(inRange(u.row,u.col,r,c,u.def.dep) && !cell.unit && cell.type!=='t-rock') {
+      moveUnit(state.selectedUnit, r, c);
+      return;
+    }
+  }
+
+  // Attack via cell
+  if(state.mode==='attack' && state.selectedUnit && cell.unit) {
+    const attacker = state.units[state.selectedUnit];
+    const target = state.units[cell.unit];
+    if(target?.def.type==='enemy' && inRange(attacker.row,attacker.col,r,c,attacker.def.rng)) {
+      doAttack(state.selectedUnit, cell.unit);
+      return;
+    }
+  }
+
+  // Click empty = deselect
+  state.selectedUnit=null; state.selectedCard=null; state.mode=null;
+  clearBtns();
+  render();
+}
+
+function clearBtns() {
+  document.getElementById('btn-move').disabled=true;
+  document.getElementById('btn-attack').disabled=true;
+  document.getElementById('btn-special').disabled=true;
+  document.getElementById('btn-place').disabled=true;
+}
+
+function setMode(m) {
+  if(!state.selectedUnit) return;
+  state.mode = state.mode===m ? null : m;
+  render();
+}
+
+function placeCard(card, r, c) {
+  const id = genId();
+  const def = {...UNIT_DEFS[card.key], specUsed:false};
+  state.units[id] = {def, row:r, col:c, hp:def.hp, acted:false};
+  state.cells[cellIdx(r,c)].unit = id;
+  state.hand = state.hand.filter(h=>h.id!==card.id);
+  state.selectedCard=null; state.mode=null;
+  addLog(`▼ ${def.name} posé en (${r+1},${c+1})`, 'info');
+  render();
+}
+
+function moveUnit(id, r, c) {
+  const u = state.units[id];
+  state.cells[cellIdx(u.row,u.col)].unit=null;
+  u.row=r; u.col=c;
+  state.cells[cellIdx(r,c)].unit=id;
+  // Cactus piège trigger
+  if(u.def.type==='enemy') triggerCactus(id,r,c);
+  state.mode=null;
+  // Mark acted only if ally
+  if(u.def.type!=='enemy') u.acted=true;
+  addLog(`↕ ${u.def.name} → (${r+1},${c+1})`);
+  render();
+}
+
+function doAttack(attackerId, targetId) {
+  const att = state.units[attackerId];
+  const tgt = state.units[targetId];
+  if(!att||!tgt) return;
+
+  // Couvert bonus
+  const tgtCell = state.cells[cellIdx(tgt.row,tgt.col)];
+  let dmg = att.def.att;
+  if(tgtCell.type==='t-cover') dmg = Math.floor(dmg*0.5);
+  // Height bonus
+  if(tgtCell.type==='t-rubble') dmg = Math.floor(dmg*0.8);
+
+  tgt.hp -= dmg;
+  showFloater(tgt.row, tgt.col, `-${dmg}`, '#cc4422');
+  att.acted = true;
+  state.mode=null;
+
+  addLog(`⚔ ${att.def.name} → ${tgt.def.name} : ${dmg} dégâts`, 'bad');
+
+  if(tgt.hp<=0) {
+    killUnit(targetId);
+    addLog(`✗ ${tgt.def.name} éliminé !`, 'good');
+    checkVictory();
+  }
+
+  state.selectedUnit=null;
+  render();
+}
+
+function killUnit(id) {
+  const u = state.units[id];
+  if(!u) return;
+  state.cells[cellIdx(u.row,u.col)].unit=null;
+  delete state.units[id];
+}
+
+function useSpecial() {
+  if(!state.selectedUnit) return;
+  const u = state.units[state.selectedUnit];
+  if(!u||u.def.specUsed||u.acted) return;
+
+  if(u.def.name==='Lama') {
+    // Charge : move forward 3+dep, double att this turn
+    const targetCol = Math.min(COLS-1, u.col+u.def.dep+3);
+    let hitId = null;
+    for(let c=u.col+1;c<=targetCol;c++) {
+      const idx=cellIdx(u.row,c);
+      if(state.cells[idx].unit) {
+        const t=state.units[state.cells[idx].unit];
+        if(t?.def.type==='enemy') { hitId=state.cells[idx].unit; break; }
+        break;
+      }
+    }
+    state.cells[cellIdx(u.row,u.col)].unit=null;
+    const newCol=hitId?state.units[hitId].col-1:targetCol;
+    u.col=newCol; u.row=u.row;
+    state.cells[cellIdx(u.row,newCol)].unit=state.selectedUnit;
+    if(hitId) {
+      const tgt=state.units[hitId];
+      const dmg=u.def.att*2;
+      tgt.hp-=dmg;
+      showFloater(tgt.row,tgt.col,`-${dmg} CHARGE!`,'#ffaa00');
+      addLog(`🦙 Charge ! ${tgt.def.name} prend ${dmg} dégâts !`,'good');
+      if(tgt.hp<=0){killUnit(hitId);addLog(`✗ ${tgt.def.name} écrasé !`,'good');checkVictory();}
+    }
+    u.def.specUsed=true; u.acted=true;
+  }
+
+  if(u.def.name==='Sniper') {
+    // Find nearest enemy in range ignoring cover
+    const enemies=Object.entries(state.units).filter(([,v])=>v.def.type==='enemy');
+    if(enemies.length===0) return;
+    const [eid,eu]=enemies.sort(([,a],[,b])=>dist(u.row,u.col,a.row,a.col)-dist(u.row,u.col,b.row,b.col))[0];
+    const dmg=u.def.att+5;
+    eu.hp-=dmg;
+    showFloater(eu.row,eu.col,`-${dmg} PRÉCIS`,'#ffcc00');
+    addLog(`🎯 Tir précis sur ${eu.def.name} : ${dmg} dégâts !`,'good');
+    if(eu.hp<=0){killUnit(eid);addLog(`✗ ${eu.def.name} éliminé !`,'good');checkVictory();}
+    u.def.specUsed=true; u.acted=true;
+  }
+
+  if(u.def.name==='Baril') {
+    // Explode zone 2x2
+    const r=u.row,c=u.col;
+    for(let dr=-1;dr<=1;dr++) for(let dc=0;dc<=2;dc++) {
+      const tr=r+dr,tc=c+dc;
+      if(tr<0||tr>=ROWS||tc<0||tc>=COLS) continue;
+      const idx=cellIdx(tr,tc);
+      if(state.cells[idx].unit) {
+        const tid=state.cells[idx].unit;
+        const tu=state.units[tid];
+        if(tu?.def.type==='enemy') {
+          tu.hp-=25; showFloater(tr,tc,'-25 💥','#ff6600');
+          if(tu.hp<=0){killUnit(tid);addLog(`✗ ${tu.def.name} dans l'explosion !`,'good');checkVictory();}
+        }
+      }
+      state.cells[idx].type='t-fire';
+    }
+    addLog(`💥 Baril explosé !`,'good');
+    killUnit(state.selectedUnit);
+    state.selectedUnit=null;
+  }
+
+  if(u.def.name==='Miguel') {
+    // Heal adjacent ally
+    const allies=Object.entries(state.units).filter(([id,v])=>
+      (v.def.type==='ally'||v.def.type==='beast') && id!==state.selectedUnit && inRange(u.row,u.col,v.row,v.col,1)
+    );
+    if(allies.length>0) {
+      const [,ally]=allies[0];
+      ally.hp=Math.min(ally.def.hp, ally.hp+15);
+      showFloater(ally.row,ally.col,'+15 ❤','#33aa22');
+      addLog(`❤ Miguel soigne ${ally.def.name} de 15 PV`,'good');
+      u.def.specUsed=true; u.acted=true;
+    }
+  }
+
+  render();
+}
+
+function triggerCactus(unitId, r, c) {
+  // Find adjacent cactus
+  const directions=[[0,1],[0,-1],[1,0],[-1,0]];
+  for(const[dr,dc] of directions) {
+    const nr=r+dr,nc=c+dc;
+    if(nr<0||nr>=ROWS||nc<0||nc>=COLS) continue;
+    const idx=cellIdx(nr,nc);
+    if(state.cells[idx].unit) {
+      const u2=state.units[state.cells[idx].unit];
+      if(u2?.def.name==='Cactus') {
+        const u=state.units[unitId];
+        u.hp-=5;
+        showFloater(r,c,'-5 🌵','#4a7c3f');
+        addLog(`🌵 Piège cactus ! ${u.def.name} prend 5 dégâts`,'good');
+        if(u.hp<=0){killUnit(unitId);addLog(`✗ ${u.def.name} éliminé par le piège !`,'good');}
+      }
+    }
+  }
+}
+
+function endDeployment() {
+  const hasAlly = Object.values(state.units).some(u=>u.def.type==='ally'||u.def.type==='beast');
+  if(!hasAlly) { addLog('► Déployez au moins une unité !','bad'); return; }
+  state.phase='player';
+  addLog('► Combat ! C\'est votre tour.','info');
+  render();
+}
+
+function endTurn() {
+  state.phase='enemy';
+  state.selectedUnit=null; state.mode=null;
+  addLog('► Tour ennemi...','info');
+  render();
+  setTimeout(doEnemyTurn, 600);
+}
+
+function doEnemyTurn() {
+  const enemies=Object.keys(state.units).filter(id=>state.units[id]?.def.type==='enemy');
+  let delay=0;
+  for(const eid of enemies) {
+    setTimeout(()=>enemyAct(eid), delay);
+    delay+=500;
+  }
+  setTimeout(()=>{
+    // Reset player units
+    Object.values(state.units).forEach(u=>{ if(u.def.type!=='enemy'){u.acted=false;} });
+    state.phase='player'; state.turn++;
+    addLog(`► Tour ${state.turn} — À vous !`,'info');
+    render();
+  }, delay+400);
+}
+
+function enemyAct(eid) {
+  const e=state.units[eid];
+  if(!e) return;
+
+  // Find nearest ally
+  const allies=Object.entries(state.units).filter(([,u])=>u.def.type==='ally'||u.def.type==='beast'||u.def.type==='goods');
+  if(allies.length===0) return;
+  const [aid,ally]=allies.sort(([,a],[,b])=>dist(e.row,e.col,a.row,a.col)-dist(e.row,e.col,b.row,b.col))[0];
+
+  // Try to attack first
+  if(inRange(e.row,e.col,ally.row,ally.col,e.def.rng)) {
+    const dmg=e.def.att;
+    ally.hp-=dmg;
+    showFloater(ally.row,ally.col,`-${dmg}`,'#ff4422');
+    addLog(`⚔ ${e.def.name} attaque ${ally.def.name} : ${dmg} dégâts`,'bad');
+    if(ally.hp<=0) {
+      killUnit(aid);
+      addLog(`✗ ${ally.def.name} éliminé !`,'bad');
+      checkDefeat();
+    }
+  } else {
+    // Move toward ally
+    const dr = Math.sign(ally.row-e.row);
+    const dc = Math.sign(ally.col-e.col);
+    // Try moving dc first (horizontal)
+    for(let step=0;step<e.def.dep;step++) {
+      const nr=e.row+(step===0?dr:0);
+      const nc=e.col+dc;
+      // Simple: move one step horizontally
+      const newC=Math.max(0,Math.min(COLS-1, e.col+dc));
+      const newR=Math.max(0,Math.min(ROWS-1, e.row+(Math.random()<0.3?dr:0)));
+      const idx=cellIdx(newR,newC);
+      if(!state.cells[idx].unit && state.cells[idx].type!=='t-rock') {
+        state.cells[cellIdx(e.row,e.col)].unit=null;
+        e.row=newR; e.col=newC;
+        state.cells[idx].unit=eid;
+        break;
+      }
+    }
+    addLog(`↕ ${e.def.name} avance`);
+  }
+  render();
+}
+
+function checkVictory() {
+  const enemies=Object.values(state.units).filter(u=>u.def.type==='enemy');
+  if(enemies.length===0) {
+    setTimeout(()=>{
+      const ov=document.createElement('div');
+      ov.className='victory-overlay';
+      ov.innerHTML=`<div class="big-result">VICTOIRE</div>
+        <p style="color:var(--green-bright);font-family:'Teko',sans-serif;font-size:20px;letter-spacing:0.1em">Tous les pillards ont été éliminés</p>
+        <button onclick="location.reload()" style="margin-top:16px;padding:10px 30px;background:transparent;border:2px solid var(--green-bright);color:var(--green-bright);font-family:'Teko',sans-serif;font-size:20px;cursor:pointer;border-radius:2px">NOUVELLE PARTIE</button>`;
+      document.body.appendChild(ov);
+    },400);
+  }
+}
+
+function checkDefeat() {
+  const allies=Object.values(state.units).filter(u=>u.def.type==='ally'||u.def.type==='beast');
+  if(allies.length===0) {
+    setTimeout(()=>{
+      const ov=document.createElement('div');
+      ov.className='defeat-overlay';
+      ov.innerHTML=`<div class="big-result">DÉFAITE</div>
+        <p style="color:var(--rust-bright);font-family:'Teko',sans-serif;font-size:20px;letter-spacing:0.1em">Le convoi a été détruit</p>
+        <button onclick="location.reload()" style="margin-top:16px;padding:10px 30px;background:transparent;border:2px solid var(--rust-bright);color:var(--rust-bright);font-family:'Teko',sans-serif;font-size:20px;cursor:pointer;border-radius:2px">RÉESSAYER</button>`;
+      document.body.appendChild(ov);
+    },400);
+  }
+}
+
+// ─── UTILS ───
+function dist(r1,c1,r2,c2){ return Math.abs(r1-r2)+Math.abs(c1-c2); }
+function inRange(r1,c1,r2,c2,rng){ return dist(r1,c1,r2,c2)<=rng; }
+
+function addLog(msg, cls='') {
+  const log=document.getElementById('log');
+  const p=document.createElement('p');
+  if(cls) p.className=cls;
+  p.textContent=msg;
+  log.appendChild(p);
+  log.scrollTop=log.scrollHeight;
+}
+
+function showFloater(r, c, text, color) {
+  const board=document.getElementById('board');
+  const cells=board.querySelectorAll('.cell');
+  const idx=cellIdx(r,c);
+  if(idx>=cells.length) return;
+  const cell=cells[idx];
+  const rect=cell.getBoundingClientRect();
+  const boardRect=board.getBoundingClientRect();
+  const f=document.createElement('div');
+  f.className='floater';
+  f.style.color=color;
+  f.style.left=(rect.left-boardRect.left+14)+'px';
+  f.style.top=(rect.top-boardRect.top)+'px';
+  f.textContent=text;
+  board.style.position='relative';
+  board.appendChild(f);
+  setTimeout(()=>f.remove(),1000);
+}
+</script>
+</body>
+</html>

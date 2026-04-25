@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>DUST CARAVAN — Constructor</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#0a0a0f; color:#e0d5c0;
+  font-family:'Segoe UI',Arial,sans-serif;
+  overflow:hidden; height:100vh; width:100vw;
+}
+#app { display:flex; height:100vh; width:100vw; }
+
+/* PANEL */
+#side-panel {
+  width:260px; min-width:260px;
+  background:linear-gradient(180deg,#1a1410 0%,#0f0d0a 100%);
+  border-right:2px solid #ff6b1a;
+  display:flex; flex-direction:column; z-index:10; overflow:hidden;
+}
+#panel-header {
+  padding:16px; border-bottom:1px solid #3a2a1a;
+  background:linear-gradient(90deg,#1f1208 0%,#2a1a08 100%);
+}
+#panel-header h1 { font-size:20px; font-weight:700; color:#ff6b1a; letter-spacing:2px; text-transform:uppercase; }
+#panel-header p { font-size:11px; color:#8a7a6a; font-family:monospace; margin-top:2px; }
+
+#modules-list {
+  flex:1; overflow-y:auto; padding:10px;
+  display:flex; flex-direction:column; gap:6px;
+}
+#modules-list::-webkit-scrollbar { width:4px; }
+#modules-list::-webkit-scrollbar-thumb { background:#ff6b1a; border-radius:2px; }
+
+.module-category {
+  font-size:10px; font-family:monospace; color:#ff6b1a;
+  text-transform:uppercase; letter-spacing:2px;
+  padding:8px 4px 4px; border-bottom:1px solid #3a2a1a; margin-top:6px;
+}
+.module-item {
+  background:#1a1208; border:1px solid #3a2a1a; border-radius:4px;
+  padding:8px 10px; cursor:grab; display:flex; align-items:center; gap:10px;
+  transition:all 0.15s; user-select:none;
+}
+.module-item:hover {
+  border-color:var(--mc); background:#221810;
+  transform:translateX(2px); box-shadow:-3px 0 0 var(--mc);
+}
+.module-dot {
+  width:28px; height:28px; min-width:28px; border-radius:4px;
+  display:flex; align-items:center; justify-content:center; font-size:15px;
+}
+.module-info { flex:1; }
+.module-name { font-size:13px; font-weight:700; color:#e0d5c0; }
+.module-size { font-size:10px; font-family:monospace; color:#7a6a5a; margin-top:2px; }
+
+/* CANVAS */
+#canvas-area { flex:1; position:relative; overflow:hidden; }
+#three-canvas { width:100%; height:100%; display:block; }
+
+/* STATS */
+#stats-overlay {
+  position:absolute; top:16px; right:16px;
+  background:rgba(10,8,5,0.93); border:1px solid #3a2a1a;
+  border-top:2px solid #ff6b1a; border-radius:4px;
+  padding:14px 16px; min-width:210px; z-index:20;
+}
+#stats-overlay h2 { font-size:11px; font-family:monospace; color:#ff6b1a; text-transform:uppercase; letter-spacing:2px; margin-bottom:12px; }
+.stat-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; gap:10px; }
+.stat-label { font-size:10px; color:#8a7a6a; font-family:monospace; white-space:nowrap; min-width:52px; }
+.stat-bar-wrap { flex:1; height:6px; background:#1a1410; border-radius:3px; overflow:hidden; border:1px solid #2a1a0a; }
+.stat-bar { height:100%; border-radius:3px; transition:width 0.4s, background 0.4s; }
+.stat-value { font-size:11px; font-weight:700; font-family:monospace; color:#e0d5c0; min-width:50px; text-align:right; }
+
+/* TOOLTIP */
+#tooltip {
+  position:fixed; background:rgba(10,8,5,0.97);
+  border:1px solid #ff6b1a; border-radius:4px;
+  padding:10px 14px; max-width:220px; z-index:1000;
+  pointer-events:none; opacity:0; transition:opacity 0.15s;
+}
+#tooltip.visible { opacity:1; }
+#tooltip h3 { font-size:14px; font-weight:700; color:var(--tc,#ff6b1a); margin-bottom:4px; }
+#tooltip .tt-size { font-size:10px; font-family:monospace; color:#7a6a5a; margin-bottom:6px; }
+#tooltip .tt-bonus { font-size:12px; color:#4aff8a; line-height:1.6; }
+#tooltip .tt-malus { font-size:12px; color:#ff4a4a; line-height:1.6; margin-top:4px; }
+#tooltip .tt-desc { font-size:11px; color:#8a7a6a; margin-top:6px; font-style:italic; border-top:1px solid #2a1a0a; padding-top:6px; }
+#three-canvas { cursor: default; }
+#three-canvas:hover { cursor: crosshair; }
+
+
+/* ALERTS */
+#stability-alert {
+  position:absolute; top:16px; left:50%; transform:translateX(-50%);
+  background:rgba(255,50,50,0.15); border:1px solid #ff3232;
+  border-radius:4px; padding:8px 16px;
+  font-family:monospace; font-size:11px; color:#ff6060;
+  z-index:20; display:none; white-space:nowrap;
+  animation:pulse 1.5s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* HINTS */
+#controls-hint {
+  position:absolute; bottom:16px; left:16px;
+  font-family:monospace; font-size:10px; color:#4a3a2a; line-height:1.8; z-index:20;
+}
+#cube-counter {
+  position:absolute; bottom:16px; right:16px;
+  font-family:monospace; font-size:11px; color:#ff6b1a; z-index:20;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="side-panel">
+    <div id="panel-header">
+      <h1>⚙ DUST CARAVAN</h1>
+      <p>// MODULE CONSTRUCTOR v0.1</p>
+    </div>
+    <div id="modules-list"></div>
+  </div>
+  <div id="canvas-area">
+    <canvas id="three-canvas"></canvas>
+    <div id="stats-overlay">
+      <h2>◈ WAGON STATS</h2>
+      <div class="stat-row">
+        <span class="stat-label">HP</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-hp" style="background:#ff4a4a;width:50%"></div></div>
+        <span class="stat-value" id="val-hp">100</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">FUEL/j</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-fuel" style="background:#ff8c00;width:10%"></div></div>
+        <span class="stat-value" id="val-fuel">5L</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">CARGO</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-cargo" style="background:#ffd700;width:8%"></div></div>
+        <span class="stat-value" id="val-cargo">10</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">VITESSE</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-speed" style="background:#4aff8a;width:40%"></div></div>
+        <span class="stat-value" id="val-speed">60km/h</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">STAB.</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-stab" style="background:#4a8aff;width:100%"></div></div>
+        <span class="stat-value" id="val-stab">100%</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">ÉQUIPAGE</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-crew" style="background:#c04aff;width:0%"></div></div>
+        <span class="stat-value" id="val-crew">0/10</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">MORAL</span>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="bar-moral" style="background:#ff6b1a;width:0%"></div></div>
+        <span class="stat-value" id="val-moral">0</span>
+      </div>
+    </div>
+    <div id="stability-alert">⚠ STRUCTURE CRITIQUE — RENFORCEMENT REQUIS</div>
+    <div id="controls-hint">
+      [DRAG] Placer module<br>
+      [CLIC DROIT] Supprimer<br>
+      [MOLETTE] Zoom<br>
+      [CLIC GAUCHE] Orbite
+    </div>
+    <div id="cube-counter"><span id="cube-count-display">CUBES: 2</span></div>
+  </div>
+</div>
+<div id="tooltip"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ═══════════════════════════════════════════
+// MODULE DEFINITIONS
+// ═══════════════════════════════════════════
+const MODULE_DEFS = [
+  // PROPULSION
+  { id:'motor_basic',   cat:'⚡ PROPULSION',  name:'Moteur Diesel',     icon:'🔧', color:'#ff6b1a', gridW:1, gridH:1, isBase:true,
+    stats:{ fuel:+5, speed:+20 },
+    bonus:['Vitesse +20km/h'], malus:['Fuel +5L/j'], desc:'Le bon vieux diesel cracheur. Fiable. Bruyant.' },
+  { id:'turbo',         cat:'⚡ PROPULSION',  name:'Turbo Compresseur',  icon:'💨', color:'#ff8c00', gridW:1, gridH:1,
+    stats:{ speed:+30, fuel:+8, stability:-5 },
+    bonus:['Vitesse +30km/h'], malus:['Fuel +8L/j','Stab. -5%'], desc:'Plus vite. Moins stable. Parfait.' },
+  { id:'solar',         cat:'⚡ PROPULSION',  name:'Panneau Solaire',    icon:'☀️', color:'#ffd700', gridW:2, gridH:1,
+    stats:{ fuel:-3 },
+    bonus:['Fuel -3L/j'], malus:[], desc:'Écolo et inutile la nuit. Mais bon.' },
+
+  // DÉFENSE
+  { id:'armor_basic',   cat:'🛡 DÉFENSE',     name:'Blindage Renforcé',  icon:'🔩', color:'#8a9ab0', gridW:1, gridH:1,
+    stats:{ hp:+30, speed:-5 },
+    bonus:['HP +30'], malus:['Vitesse -5km/h'], desc:'Plaques de métal récupérées. Ça tient.' },
+  { id:'turret',        cat:'🛡 DÉFENSE',     name:'Tourelle AA',        icon:'💥', color:'#ff3232', gridW:1, gridH:2,
+    stats:{ hp:+10, fuel:+4, stability:-8 },
+    bonus:['HP +10','Défense +'], malus:['Fuel +4L/j','Stab. -8%'], desc:'Pour les pirates du désert. Et les pigeons géants.' },
+  { id:'shield_gen',   cat:'🛡 DÉFENSE',     name:'Générateur Bouclier', icon:'🔵', color:'#4a8aff', gridW:2, gridH:2,
+    stats:{ hp:+60, fuel:+12, stability:-10 },
+    bonus:['HP +60'], malus:['Fuel +12L/j','Stab. -10%'], desc:'Force field de fortune. Ne pas trop cogner.' },
+
+  // STOCKAGE
+  { id:'cargo_basic',   cat:'📦 STOCKAGE',   name:'Soute Basique',      icon:'📦', color:'#a0784a', gridW:1, gridH:1, isBase:true,
+    stats:{ cargo:+20 },
+    bonus:['Cargo +20'], malus:[], desc:'Une boîte. Une grande boîte.' },
+  { id:'cargo_large',   cat:'📦 STOCKAGE',   name:'Grande Soute',       icon:'🗃', color:'#c8903a', gridW:2, gridH:1,
+    stats:{ cargo:+50, speed:-10 },
+    bonus:['Cargo +50'], malus:['Vitesse -10km/h'], desc:'Pour les gros achats. Ou les petits cadavres.' },
+  { id:'fuel_tank',     cat:'📦 STOCKAGE',   name:'Citerne Fuel',       icon:'🛢', color:'#ff4444', gridW:1, gridH:1,
+    stats:{ fuel:-8, cargo:-5 },
+    bonus:['Fuel -8L/j (efficacité)'], malus:['Cargo -5'], desc:'Optimise la consommation. Explose si percée.' },
+
+  // HABITAT
+  { id:'hab_solo',      cat:'🏠 HABITAT',    name:'Cabine Solo',        icon:'🛏', color:'#c04aff', gridW:1, gridH:1,
+    stats:{ crew:+1, moral:+5 },
+    bonus:['Équipage +1','Moral +5'], malus:[], desc:'Un lit. Une lampe. Un cauchemar récurrent.' },
+  { id:'hab_duo',       cat:'🏠 HABITAT',    name:'Quartier Duo',       icon:'🏠', color:'#8a3aff', gridW:1, gridH:1,
+    stats:{ crew:+2, moral:+8, fuel:+2 },
+    bonus:['Équipage +2','Moral +8'], malus:['Fuel +2L/j'], desc:'Deux lits superposés. Ambiance sardines.' },
+  { id:'hab_commune',   cat:'🏠 HABITAT',    name:'Dortoir Communal',   icon:'🏘', color:'#6a1aff', gridW:2, gridH:2,
+    stats:{ crew:+6, moral:+15, fuel:+6 },
+    bonus:['Équipage +6','Moral +15'], malus:['Fuel +6L/j'], desc:'Chaleureux. Trop. Surtout en été.' },
+
+  // SUPPORT
+  { id:'workshop',      cat:'🔬 SUPPORT',    name:'Atelier Mécano',     icon:'🔨', color:'#4aff8a', gridW:2, gridH:1,
+    stats:{ hp:+20, fuel:+3, moral:+10 },
+    bonus:['HP +20 (réparations)','Moral +10'], malus:['Fuel +3L/j'], desc:'Une bonne équipe répare n\'importe quoi.' },
+  { id:'watchtower',    cat:'🔬 SUPPORT',    name:'Tour de Guet',       icon:'👁', color:'#4affff', gridW:1, gridH:2,
+    stats:{ stability:+10, moral:+5 },
+    bonus:['Stab. +10%','Moral +5'], malus:[], desc:'Voir loin. Mourir en premier.' },
+];
+
+// ═══════════════════════════════════════════
+// STATS ENGINE
+// ═══════════════════════════════════════════
+const BASE_STATS = { hp:100, fuel:5, cargo:10, speed:60, stability:100, crew:0, moral:0 };
+let currentStats = { ...BASE_STATS };
+let placedModules = []; // { defId, gridX, gridY, gridW, gridH, mesh }
+
+// Grid state: sparse map "x,y" -> true if occupied
+let occupiedCells = {};
+
+// Track actual grid bounds
+let gridMinX = 0, gridMaxX = 1; // base is 2 wide (x=0,x=1)
+let gridMaxY = 0;               // base is 1 high
+
+function cellKey(x, y) { return `${x},${y}`; }
+
+function isCellFree(x, y) { return !occupiedCells[cellKey(x, y)]; }
+
+function markCells(x, y, w, h, occupied) {
+  for (let dx = 0; dx < w; dx++)
+    for (let dy = 0; dy < h; dy++) {
+      const k = cellKey(x + dx, y + dy);
+      if (occupied) occupiedCells[k] = true;
+      else delete occupiedCells[k];
+    }
+}
+
+function canPlace(x, y, w, h) {
+  // Check all cells free
+  for (let dx = 0; dx < w; dx++)
+    for (let dy = 0; dy < h; dy++)
+      if (!isCellFree(x + dx, y + dy)) return false;
+
+  // Check adjacency to existing construction (at least 1 shared face)
+  const neighbors = [[-1,0],[1,0],[0,-1],[0,1]];
+  for (let dx = 0; dx < w; dx++) {
+    for (let dy = 0; dy < h; dy++) {
+      for (const [nx, ny] of neighbors) {
+        const ax = x + dx + nx, ay = y + dy + ny;
+        if (ay < 0) continue; // below floor
+        if (occupiedCells[cellKey(ax, ay)]) return true;
+      }
+    }
+  }
+  // Also allow placement directly on floor (y=0) if adjacent on X to existing
+  if (y === 0) {
+    for (let dx = 0; dx < w; dx++) {
+      const ax = x + dx;
+      if (occupiedCells[cellKey(ax - 1, 0)] || occupiedCells[cellKey(ax + 1, 0)]) return true;
+    }
+  }
+  return false;
+}
+
+function recomputeStats() {
+  currentStats = { ...BASE_STATS };
+  for (const pm of placedModules) {
+    const def = MODULE_DEFS.find(d => d.id === pm.defId);
+    if (!def) continue;
+    for (const [k, v] of Object.entries(def.stats)) {
+      if (currentStats[k] !== undefined) currentStats[k] += v;
+    }
+  }
+  currentStats.stability = Math.max(0, Math.min(100, currentStats.stability));
+  currentStats.speed = Math.max(0, currentStats.speed);
+  currentStats.hp = Math.max(0, currentStats.hp);
+
+  // Stability threshold logic
+  const totalCubes = placedModules.length;
+  const thresholdLevel = Math.floor(totalCubes / 5);
+  const stabilityPenalty = thresholdLevel * 10;
+  currentStats.stability = Math.max(0, currentStats.stability - stabilityPenalty);
+
+  updateStatsUI();
+  document.getElementById('cube-count-display').textContent = `CUBES: ${totalCubes}`;
+  document.getElementById('stability-alert').style.display =
+    currentStats.stability < 70 ? 'block' : 'none';
+}
+
+function updateStatsUI() {
+  const s = currentStats;
+  setBar('hp',    s.hp,    200, '#ff4a4a', s.hp + '');
+  setBar('fuel',  s.fuel,  80,  '#ff8c00', s.fuel + 'L/j');
+  setBar('cargo', s.cargo, 200, '#ffd700', s.cargo + '');
+  setBar('speed', s.speed, 150, '#4aff8a', s.speed + 'km/h');
+  setBar('stab',  s.stability, 100,
+    s.stability > 70 ? '#4a8aff' : s.stability > 40 ? '#ffd700' : '#ff3232',
+    s.stability + '%');
+  setBar('crew',  s.crew,  20,  '#c04aff', s.crew + '/20');
+  setBar('moral', s.moral, 100, '#ff6b1a', s.moral + '');
+}
+
+function setBar(id, val, max, color, label) {
+  const pct = Math.min(100, Math.max(0, (val / max) * 100));
+  document.getElementById('bar-' + id).style.width = pct + '%';
+  document.getElementById('bar-' + id).style.background = color;
+  document.getElementById('val-' + id).textContent = label;
+}
+
+// ═══════════════════════════════════════════
+// THREE.JS SETUP
+// ═══════════════════════════════════════════
+const canvas = document.getElementById('three-canvas');
+const canvasArea = document.getElementById('canvas-area');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x0a0a0f);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0a0a0f, 30, 80);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+camera.position.set(0, 6, 14);
+camera.lookAt(0, 1, 0);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 4;
+controls.maxDistance = 40;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+controls.target.set(0, 1, 0);
+
+// Lighting
+const ambientLight = new THREE.AmbientLight(0x302010, 1.2);
+scene.add(ambientLight);
+
+const sunLight = new THREE.DirectionalLight(0xff8c40, 2.5);
+sunLight.position.set(10, 20, 8);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 60;
+sunLight.shadow.camera.left = -20;
+sunLight.shadow.camera.right = 20;
+sunLight.shadow.camera.top = 20;
+sunLight.shadow.camera.bottom = -20;
+scene.add(sunLight);
+
+const rimLight = new THREE.DirectionalLight(0x1a3060, 1.0);
+rimLight.position.set(-8, 4, -10);
+scene.add(rimLight);
+
+// Ground
+const groundGeo = new THREE.PlaneGeometry(100, 100);
+const groundMat = new THREE.MeshLambertMaterial({ color: 0x0a0a08 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.5;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ═══════════════════════════════════════════
+// WAGON GROUP
+// ═══════════════════════════════════════════
+const wagonGroup = new THREE.Group();
+scene.add(wagonGroup);
+
+// ---- CELL SIZE ----
+const CELL = 1.2; // world units per grid cell
+
+function gridToWorld(gx, gy) {
+  // Origin: base occupies x=[0,1], centered at origin
+  const totalW = Math.max(2, gridMaxX - gridMinX + 1);
+  const offsetX = -totalW / 2 * CELL + CELL / 2;
+  const x = (gx - gridMinX) * CELL + offsetX;
+  const y = gy * CELL + CELL / 2 + 0.1; // +0.1 above the axle/floor
+  return new THREE.Vector3(x, y, 0);
+}
+
+// ---- Create a cube mesh ----
+function makeCubeMesh(def, gx, gy) {
+  const group = new THREE.Group();
+
+  const w = def.gridW * CELL - 0.06;
+  const h = def.gridH * CELL - 0.06;
+
+  const geo = new THREE.BoxGeometry(w, h, CELL - 0.06);
+  const color = new THREE.Color(def.color);
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+
+  // Edge highlight
+  const edgeGeo = new THREE.EdgesGeometry(geo);
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15 });
+  group.add(new THREE.LineSegments(edgeGeo, edgeMat));
+
+  // Icon sprite (canvas texture)
+  const iconTex = makeIconTexture(def.icon, def.color);
+  const sprite = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.5),
+    new THREE.MeshBasicMaterial({ map: iconTex, transparent: true, depthWrite: false })
+  );
+  sprite.position.z = CELL / 2 - 0.04;
+  group.add(sprite);
+
+  group.userData = { moduleId: def.id, defId: def.id, gridX: gx, gridY: gy, gridW: def.gridW, gridH: def.gridH };
+  return group;
+}
+
+function makeIconTexture(icon, color) {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size; c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+  ctx.font = `${size * 0.6}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(icon, size / 2, size / 2);
+  return new THREE.CanvasTexture(c);
+}
+
+// ---- BASE CUBES ----
+const BASE_DEFS = [
+  MODULE_DEFS.find(d => d.id === 'motor_basic'),
+  MODULE_DEFS.find(d => d.id === 'cargo_basic'),
+];
+
+occupiedCells[cellKey(0, 0)] = true;
+occupiedCells[cellKey(1, 0)] = true;
+
+function rebuildBaseMeshes() {
+  // Remove old base meshes
+  const toRemove = [];
+  wagonGroup.traverse(c => { if (c.userData && c.userData.isBase) toRemove.push(c); });
+  toRemove.forEach(c => wagonGroup.remove(c));
+
+  BASE_DEFS.forEach((def, i) => {
+    const mesh = makeCubeMesh(def, i, 0);
+    mesh.userData.isBase = true;
+    const pos = gridToWorld(i, 0);
+    mesh.position.copy(pos);
+    wagonGroup.add(mesh);
+  });
+}
+
+// ---- WHEELS ----
+let wheelMeshes = [];
+
+function rebuildWheels() {
+  wheelMeshes.forEach(w => wagonGroup.remove(w));
+  wheelMeshes = [];
+
+  const totalW = Math.max(2, gridMaxX - gridMinX + 1);
+  const wheelRadius = 0.38;
+  const wheelThick = 0.22;
+  const axleY = -0.05;
+
+  const wheelGeo = new THREE.CylinderGeometry(wheelRadius, wheelRadius, wheelThick, 18);
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x2a2010 });
+  const rimGeo = new THREE.CylinderGeometry(wheelRadius * 0.6, wheelRadius * 0.6, wheelThick + 0.02, 12);
+  const rimMat = new THREE.MeshLambertMaterial({ color: 0x5a4020 });
+
+  // One pair of wheels per full unit of width (min 2 pairs)
+  const pairCount = Math.max(2, totalW);
+  const startX = -(totalW / 2) * CELL + CELL / 2;
+
+  for (let i = 0; i < pairCount; i++) {
+    const wx = startX + i * CELL;
+    [-0.72, 0.72].forEach(zOff => {
+      const wGrp = new THREE.Group();
+
+      const wMesh = new THREE.Mesh(wheelGeo, wheelMat);
+      wMesh.rotation.x = Math.PI / 2;
+      wGrp.add(wMesh);
+
+      const rMesh = new THREE.Mesh(rimGeo, rimMat);
+      rMesh.rotation.x = Math.PI / 2;
+      wGrp.add(rMesh);
+
+      wGrp.position.set(wx, axleY, zOff);
+      wagonGroup.add(wGrp);
+      wheelMeshes.push(wGrp);
+    });
+  }
+}
+
+function updateGridBounds() {
+  // Recompute from placed modules + base
+  gridMinX = 0; gridMaxX = 1; gridMaxY = 0;
+  for (const pm of placedModules) {
+    gridMinX = Math.min(gridMinX, pm.gridX);
+    gridMaxX = Math.max(gridMaxX, pm.gridX + pm.gridW - 1);
+    gridMaxY = Math.max(gridMaxY, pm.gridY + pm.gridH - 1);
+  }
+}
+
+// ═══════════════════════════════════════════
+// GHOST / DROP PREVIEW
+// ═══════════════════════════════════════════
+let ghostMesh = null;
+let ghostValid = false;
+
+function createGhost(def) {
+  removeGhost();
+  const w = def.gridW * CELL - 0.06;
+  const h = def.gridH * CELL - 0.06;
+  const geo = new THREE.BoxGeometry(w, h, CELL - 0.06);
+  const mat = new THREE.MeshLambertMaterial({
+    color: 0x00ff88, transparent: true, opacity: 0.35, depthWrite: false
+  });
+  ghostMesh = new THREE.Mesh(geo, mat);
+  ghostMesh.userData.def = def;
+  scene.add(ghostMesh);
+}
+
+function removeGhost() {
+  if (ghostMesh) { scene.remove(ghostMesh); ghostMesh = null; }
+}
+
+function updateGhostPosition(gx, gy, def) {
+  if (!ghostMesh) return;
+  ghostValid = canPlace(gx, gy, def.gridW, def.gridH);
+  ghostMesh.material.color.setHex(ghostValid ? 0x00ff88 : 0xff3232);
+  ghostMesh.material.opacity = ghostValid ? 0.4 : 0.25;
+
+  // Temporarily expand bounds for positioning
+  const tmpMinX = Math.min(gridMinX, gx);
+  const tmpMaxX = Math.max(gridMaxX, gx + def.gridW - 1);
+  const totalW = Math.max(2, tmpMaxX - tmpMinX + 1);
+  const offsetX = -totalW / 2 * CELL + CELL / 2;
+  const x = (gx - tmpMinX) * CELL + offsetX + (def.gridW - 1) * CELL / 2;
+  const y = gy * CELL + CELL / 2 + 0.1 + (def.gridH - 1) * CELL / 2;
+  ghostMesh.position.set(x, y, 0);
+}
+
+// ═══════════════════════════════════════════
+// RAYCASTING — Grid intersection
+// ═══════════════════════════════════════════
+const raycastPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+const raycaster = new THREE.Raycaster();
+const mouseWorld = new THREE.Vector3();
+
+function getMouseNDC(e) {
+  const rect = canvasArea.getBoundingClientRect();
+  return new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+}
+
+function worldToGrid(wx, wy, def) {
+  // Snap to nearest grid cell
+  const totalW = Math.max(2, gridMaxX - gridMinX + 1);
+  const offsetX = -(totalW / 2) * CELL + CELL / 2;
+
+  let gx = Math.round((wx - offsetX) / CELL) + gridMinX - Math.floor(def.gridW / 2);
+  let gy = Math.max(0, Math.round((wy - CELL / 2 - 0.1) / CELL) - Math.floor(def.gridH / 2));
+  return { gx, gy };
+}
+
+// ═══════════════════════════════════════════
+// DRAG STATE
+// ═══════════════════════════════════════════
+let dragging = null; // { def }
+let lastGhostGX = null, lastGhostGY = null;
+
+// ═══════════════════════════════════════════
+// PANEL BUILDER
+// ═══════════════════════════════════════════
+function buildPanel() {
+  const list = document.getElementById('modules-list');
+  const categories = [...new Set(MODULE_DEFS.map(d => d.cat))];
+
+  categories.forEach(cat => {
+    const catEl = document.createElement('div');
+    catEl.className = 'module-category';
+    catEl.textContent = cat;
+    list.appendChild(catEl);
+
+    MODULE_DEFS.filter(d => d.cat === cat).forEach(def => {
+      const item = document.createElement('div');
+      item.className = 'module-item';
+      item.style.setProperty('--mc', def.color);
+      item.dataset.defId = def.id;
+
+      const sizeLabel = def.gridW === 1 && def.gridH === 1 ? '1×1' :
+                        `${def.gridW}×${def.gridH}`;
+
+      item.innerHTML = `
+        <div class="module-dot" style="background:${def.color}22;border:1px solid ${def.color}66">${def.icon}</div>
+        <div class="module-info">
+          <div class="module-name">${def.name}</div>
+          <div class="module-size">${sizeLabel} cube${def.gridW * def.gridH > 1 ? 's' : ''}</div>
+        </div>
+      `;
+
+      // Tooltip
+      item.addEventListener('mouseenter', e => showTooltip(e, def));
+      item.addEventListener('mousemove', e => moveTooltip(e));
+      item.addEventListener('mouseleave', hideTooltip);
+
+      // Drag start
+      item.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        dragging = { def };
+        createGhost(def);
+        e.preventDefault();
+      });
+
+      list.appendChild(item);
+    });
+  });
+}
+
+// ═══════════════════════════════════════════
+// TOOLTIP
+// ═══════════════════════════════════════════
+const tooltip = document.getElementById('tooltip');
+
+function showTooltip(e, def) {
+  const bonusLines = def.bonus.map(b => `✦ ${b}`).join('<br>');
+  const malusLines = def.malus.map(m => `✦ ${m}`).join('<br>');
+  tooltip.style.setProperty('--tc', def.color);
+  tooltip.innerHTML = `
+    <h3>${def.icon} ${def.name}</h3>
+    <div class="tt-size">${def.gridW}×${def.gridH} — ${def.cat}</div>
+    ${bonusLines ? `<div class="tt-bonus">${bonusLines}</div>` : ''}
+    ${malusLines ? `<div class="tt-malus">${malusLines}</div>` : ''}
+    <div class="tt-desc">${def.desc}</div>
+  `;
+  tooltip.classList.add('visible');
+  moveTooltip(e);
+}
+
+function moveTooltip(e) {
+  let x = e.clientX + 16, y = e.clientY + 16;
+  if (x + 240 > window.innerWidth) x = e.clientX - 240;
+  if (y + 200 > window.innerHeight) y = e.clientY - 200;
+  tooltip.style.left = x + 'px';
+  tooltip.style.top = y + 'px';
+}
+
+function hideTooltip() {
+  tooltip.classList.remove('visible');
+}
+
+// ═══════════════════════════════════════════
+// MOUSE EVENTS — Drop + Remove
+// ═══════════════════════════════════════════
+window.addEventListener('mousemove', e => {
+  // ── CAS 1 : drag en cours ──
+  if (dragging) {
+    const ndc = getMouseNDC(e);
+    raycaster.setFromCamera(ndc, camera);
+    raycaster.ray.intersectPlane(raycastPlane, mouseWorld);
+    const { gx, gy } = worldToGrid(mouseWorld.x, mouseWorld.y, dragging.def);
+    if (gx !== lastGhostGX || gy !== lastGhostGY) {
+      lastGhostGX = gx; lastGhostGY = gy;
+      updateGhostPosition(gx, gy, dragging.def);
+    }
+    return; // pas de hover tooltip pendant le drag
+  }
+
+  // ── CAS 2 : hover sur les cubes placés ──
+  const rect = canvasArea.getBoundingClientRect();
+  const inCanvas = e.clientX >= rect.left && e.clientX <= rect.right &&
+                   e.clientY >= rect.top  && e.clientY <= rect.bottom;
+
+  if (!inCanvas) { hideTooltip(); return; }
+
+  const ndc = getMouseNDC(e);
+  raycaster.setFromCamera(ndc, camera);
+
+  const meshes = [];
+  wagonGroup.traverse(c => { if (c.isMesh) meshes.push(c); });
+  const hits = raycaster.intersectObjects(meshes);
+
+  if (hits.length > 0) {
+    let hit = hits[0].object;
+    // Remonte jusqu'au groupe qui a un defId
+    while (hit && !hit.userData.defId) hit = hit.parent;
+    if (hit && hit.userData.defId) {
+      const def = MODULE_DEFS.find(d => d.id === hit.userData.defId);
+      if (def) { showTooltip(e, def); return; }
+    }
+  }
+
+  hideTooltip();
+});
+
+window.addEventListener('mouseup', e => {
+  if (!dragging) return;
+  if (e.button === 0) {
+    const ndc = getMouseNDC(e);
+    const rect = canvasArea.getBoundingClientRect();
+    const inCanvas = e.clientX >= rect.left && e.clientX <= rect.right &&
+                     e.clientY >= rect.top && e.clientY <= rect.bottom;
+
+    if (inCanvas && ghostValid && lastGhostGX !== null) {
+      placeModule(dragging.def, lastGhostGX, lastGhostGY);
+    }
+  }
+  removeGhost();
+  dragging = null;
+  lastGhostGX = null; lastGhostGY = null;
+});
+
+function placeModule(def, gx, gy) {
+  markCells(gx, gy, def.gridW, def.gridH, true);
+
+  const mesh = makeCubeMesh(def, gx, gy);
+
+  // Expand bounds
+  gridMinX = Math.min(gridMinX, gx);
+  gridMaxX = Math.max(gridMaxX, gx + def.gridW - 1);
+  gridMaxY = Math.max(gridMaxY, gy + def.gridH - 1);
+
+  // Reposition ALL meshes since bounds may have changed
+  const pos = gridToWorld(gx + (def.gridW - 1) / 2, gy + (def.gridH - 1) / 2);
+  mesh.position.copy(pos);
+  wagonGroup.add(mesh);
+
+  placedModules.push({ defId: def.id, gridX: gx, gridY: gy, gridW: def.gridW, gridH: def.gridH, mesh });
+
+  repositionAllMeshes();
+  rebuildWheels();
+  recomputeStats();
+}
+
+function repositionAllMeshes() {
+  // Reposition base
+  wagonGroup.traverse(child => {
+    if (!child.userData || !child.userData.gridX === undefined) return;
+    const gx = child.userData.gridX;
+    const gy = child.userData.gridY;
+    const gw = child.userData.gridW || 1;
+    const gh = child.userData.gridH || 1;
+    if (gx === undefined) return;
+    const pos = gridToWorld(gx + (gw - 1) / 2, gy + (gh - 1) / 2);
+    child.position.copy(pos);
+  });
+}
+
+// Right-click to remove
+canvasArea.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const ndc = getMouseNDC(e);
+  raycaster.setFromCamera(ndc, camera);
+
+  const meshes = [];
+  wagonGroup.traverse(c => { if (c.isMesh) meshes.push(c); });
+  const hits = raycaster.intersectObjects(meshes);
+
+  if (hits.length > 0) {
+    let hit = hits[0].object;
+    while (hit && !hit.userData.moduleId) hit = hit.parent;
+    if (hit && hit.userData.moduleId && !hit.userData.isBase) {
+      removeModule(hit);
+    }
+  }
+});
+
+function removeModule(meshGroup) {
+  const { gridX, gridY, gridW, gridH } = meshGroup.userData;
+  markCells(gridX, gridY, gridW, gridH, false);
+  wagonGroup.remove(meshGroup);
+  placedModules = placedModules.filter(m => m.mesh !== meshGroup);
+  updateGridBounds();
+  rebuildWheels();
+  recomputeStats();
+}
+
+// ═══════════════════════════════════════════
+// RESIZE
+// ═══════════════════════════════════════════
+function onResize() {
+  const w = canvasArea.clientWidth;
+  const h = canvasArea.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+onResize();
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+rebuildBaseMeshes();
+rebuildWheels();
+buildPanel();
+recomputeStats();
+
+// ═══════════════════════════════════════════
+// ANIMATE
+// ═══════════════════════════════════════════
+let time = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  time += 0.01;
+  wagonGroup.position.y = Math.sin(time * 0.8) * 0.015;
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+console.log('%c🚂 DUST CARAVAN', 'color:#ff6b1a;font-size:18px;font-weight:bold');
+</script>
+</body>
+</html>

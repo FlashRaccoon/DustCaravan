@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PoC - Exploration Map V2</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- SIDEBAR GAUCHE -->
+        <div id="side-panel">
+            <div id="panel-header">
+                <h1>🚂 WAGON</h1>
+                <p>TACTICAL MAP EXPLORER</p>
+            </div>
+
+            <div id="modules-list">
+                <!-- Stats wagon -->
+                <div class="module-category">▬ ÉTAT</div>
+                
+                <div class="stat-display">
+                    <div class="stat-row">
+                        <span class="stat-label">PV:</span>
+                        <div class="stat-bar-wrap">
+                            <div class="stat-bar" id="healthBar" style="background:#66ff66; width:100%"></div>
+                        </div>
+                        <span class="stat-value" id="healthText">250/250</span>
+                    </div>
+
+                    <div class="stat-row">
+                        <span class="stat-label">FUEL:</span>
+                        <div class="stat-bar-wrap">
+                            <div class="stat-bar" id="fuelBar" style="background:#ffaa00; width:100%"></div>
+                        </div>
+                        <span class="stat-value" id="fuelText">100/100</span>
+                    </div>
+
+                    <div class="stat-row">
+                        <span class="stat-label">MOVES:</span>
+                        <div class="stat-bar-wrap">
+                            <div class="stat-bar" id="movesBar" style="background:#4a8aff; width:100%"></div>
+                        </div>
+                        <span class="stat-value" id="movesText">5/5</span>
+                    </div>
+                </div>
+
+                <div class="module-category">▬ RESSOURCES</div>
+                <div class="resource-display">
+                    <div class="resource-item">
+                        <span>💰 Pièces:</span>
+                        <strong id="piecesCount">50</strong>
+                    </div>
+                    <div class="resource-item">
+                        <span>🔌 Électronique:</span>
+                        <strong id="electronicsCount">5</strong>
+                    </div>
+                    <div class="resource-item">
+                        <span>🍖 Vivres:</span>
+                        <strong id="foodCount">10</strong>
+                    </div>
+                </div>
+
+                <div class="module-category">▬ CREW</div>
+                <div id="crewDisplay" class="crew-display">
+                    <div class="crew-item alive">
+                        <span class="crew-name">Ingénieur</span>
+                        <span class="crew-status">✓ OK</span>
+                    </div>
+                    <div class="crew-item alive">
+                        <span class="crew-name">Éclaireur</span>
+                        <span class="crew-status">✓ OK</span>
+                    </div>
+                </div>
+
+                <div class="module-category">▬ MODULES</div>
+                <div id="modulesDisplay" class="modules-display">
+                    <div class="module-health">
+                        <span>⚙ MOTEUR</span>
+                        <div class="module-bar">
+                            <div class="module-fill" style="width:100%; background:#4a8aff;"></div>
+                        </div>
+                    </div>
+                    <div class="module-health">
+                        <span>🔫 ARMES</span>
+                        <div class="module-bar">
+                            <div class="module-fill" style="width:100%; background:#ff6b6b;"></div>
+                        </div>
+                    </div>
+                    <div class="module-health">
+                        <span>📡 RADAR</span>
+                        <div class="module-bar">
+                            <div class="module-fill" style="width:100%; background:#ffaa00;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="module-category">▬ TOUR</div>
+                <div class="turn-info">
+                    <p id="turnCounter">Tour: 1</p>
+                    <p id="moveCounter">Mouvements: 5/5</p>
+                    <button id="endTurnBtn" class="end-turn-btn">END TURN ▶</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CANVAS CENTRAL -->
+        <div id="canvas-area">
+            <canvas id="mapCanvas"></canvas>
+            
+            <!-- Infos position -->
+            <div id="position-info" class="position-info">
+                <p id="posText">POS: (10, 10)</p>
+                <p id="terrainText">TERRAIN: Route</p>
+                <p id="distanceText">DIST: 0 km</p>
+            </div>
+
+            <!-- Event log -->
+            <div id="event-log" class="event-log">
+                <div class="event-item">Game started</div>
+            </div>
+
+            <!-- Alerte stabilité -->
+            <div id="stability-alert">⚠ STABILITY LOW</div>
+
+            <!-- Hint contrôles -->
+            <div id="controls-hint">
+                🖱 CLICK = Move<br>
+                📡 RADAR Range<br>
+                🚫 Obstacles
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>DUST CARAVAN — Constructor</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <!-- ═══ SIDE PANEL ═══ -->
+  <div id="side-panel">
+    <div id="panel-header">
+      <h1>⚙ DUST CARAVAN</h1>
+      <p>// MODULE CONSTRUCTOR v0.1</p>
+    </div>
+    <div id="modules-list"></div>
+  </div>
+
+  <!-- ═══ MAIN CANVAS ═══ -->
+  <div id="canvas-area">
+    <canvas id="three-canvas"></canvas>
+
+    <!-- ═══ STATS OVERLAY ═══ -->
+    <div id="stats-overlay">
+      <div id="stats-header">
+        <h2>◈ WAGON</h2>
+      </div>
+
+      <!-- TABS NAV -->
+      <div id="stats-tabs">
+        <button class="stats-tab active" data-tab="stats">STATS</button>
+        <button class="stats-tab" data-tab="composition">COMPOSITION</button>
+        <button class="stats-tab" data-tab="bonus">BONUS</button>
+        <button class="stats-tab" data-tab="malus">MALUS</button>
+      </div>
+
+      <!-- TAB: STATS -->
+      <div id="tab-stats" class="stats-tab-content active">
+        <div class="stat-row">
+          <span class="stat-label">HP</span>
+          <div class="stat-bar-wrap"><div class="stat-bar" id="bar-hp" style="background:#ff4a4a;"></div></div>
+          <span class="stat-value" id="val-hp">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">FUEL/j</span>
+          <div class="stat-bar-wrap"><div class="stat-bar" id="bar-fuel" style="background:#ff8c00;"></div></div>
+          <span class="stat-value" id="val-fuel">5</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">CARGO</span>
+          <div class="stat-bar-wrap"><div class="stat-bar" id="bar-cargo" style="background:#4a8aff;"></div></div>
+          <span class="stat-value" id="val-cargo">10</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">SPEED</span>
+          <div class="stat-bar-wrap"><div class="stat-bar" id="bar-speed" style="background:#66ff66;"></div></div>
+          <span class="stat-value" id="val-speed">60</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">STABIL.</span>
+          <div class="stat-bar-wrap"><div class="stat-bar" id="bar-stability" style="background:#ffaa00;"></div></div>
+          <span class="stat-value" id="val-stability">100%</span>
+        </div>
+      </div>
+
+      <!-- TAB: COMPOSITION -->
+      <div id="tab-composition" class="stats-tab-content">
+        <div class="comp-section">
+          <div class="comp-label">ÉQUIPAGE</div>
+          <button id="btn-crew" class="comp-button">
+            <span id="crew-count">0</span> / <span id="crew-max">0</span>
+          </button>
+        </div>
+        <div class="comp-section">
+          <div class="comp-label">MORAL</div>
+          <div class="comp-stat">
+            <span id="moral-value">0</span>
+            <span class="comp-unit">%</span>
+          </div>
+        </div>
+        <div class="comp-section">
+          <div class="comp-label">STOCK</div>
+          <button id="btn-stock" class="comp-button">
+            <span id="stock-count">0</span> / <span id="stock-max">10</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB: BONUS -->
+      <div id="tab-bonus" class="stats-tab-content">
+        <div id="bonus-list"></div>
+      </div>
+
+      <!-- TAB: MALUS -->
+      <div id="tab-malus" class="stats-tab-content">
+        <div id="malus-list"></div>
+      </div>
+    </div>
+
+    <!-- ═══ MODAL ÉQUIPAGE ═══ -->
+    <div id="modal-crew" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>👥 ÉQUIPAGE</h3>
+          <button class="modal-close">&times;</button>
+        </div>
+        <div id="crew-list" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ═══ MODAL STOCK ═══ -->
+    <div id="modal-stock" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>📦 STOCK</h3>
+          <button class="modal-close">&times;</button>
+        </div>
+        <div id="stock-list" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- TOOLTIP -->
+    <div id="tooltip" class="tooltip"></div>
+  </div>
+</div>
+
+<!-- ✅ IMPORTMAP POUR THREE.JS -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/+esm",
+    "three/addons/controls/OrbitControls.js": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+  }
+}
+</script>
+
+
+<!-- ✅ SCRIPT PRINCIPAL EN MODULE -->
+<script type="module" src="main.js"></script>
+</body>
+</html>
